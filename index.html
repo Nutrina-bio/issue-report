@@ -204,7 +204,7 @@ var ST = {
 var ORDER = ['delayed','inprogress','done'];
 var STALE_DAYS = 7, MAX_IMG = 4;
 var ROLE = {manager:'ผู้จัดการโปรเจกต์', owner:'เจ้าของบริษัท', admin:'ผู้ดูแลระบบ'};
-var ERR = {dup:'ชื่อผู้ใช้นี้มีอยู่แล้ว', badid:'ชื่อผู้ใช้ใช้ได้เฉพาะตัวอักษรอังกฤษพิมพ์เล็กและตัวเลข ยาว 3–20 ตัว', missing:'กรอกข้อมูลไม่ครบ', short:'รหัสสั้นเกินไป (อย่างน้อย 6 ตัว)', state:'สถานะเปลี่ยนไปแล้ว รีเฟรชดู', role:'ไม่มีสิทธิ์ทำรายการนี้', notfound:'ไม่พบรายการ', nodeadline:'ต้องใส่กำหนดเสร็จของโปรเจกต์', noreport:'เขียนสรุปงานที่ทำไปแล้วก่อน',filetype:'แนบได้เฉพาะไฟล์ PDF, Word, Excel, PowerPoint, TXT, CSV, ZIP, JPG, PNG',filesize:'ไฟล์ต้องไม่เกิน 4 MB', noreason:'ต้องใส่เหตุผล', badtask:'ใบงานต้องมีคนทำ งาน และวันที่', taskdue:'วันที่ของใบงานต้องไม่เกินกำหนดเสร็จของโปรเจกต์ (มีใบงานที่ยังเปิดอยู่เลยวันนั้น)', needapproval:'ใบงานนี้ต้องให้เจ้าของบริษัทอนุมัติก่อน', problem:'ใบงานนี้ติดปัญหาอยู่ รอผู้รับผิดชอบหลักแก้ก่อน', badturn:'ต้องใส่กำหนดเสร็จของตา', turndue:'กำหนดเสร็จของตาต้องไม่เกินกำหนดเสร็จของโปรเจกต์', badtarget:'โอนให้คนนี้ไม่ได้ (ต้องเป็นผู้จัดการที่ยังใช้งานอยู่ และไม่ใช่เจ้าของปัจจุบัน)'};
+var ERR = {dup:'ชื่อผู้ใช้นี้มีอยู่แล้ว', inuse:'ยังลบไม่ได้ คนนี้ยังมีงานค้างในโปรเจกต์', badid:'ชื่อผู้ใช้ใช้ได้เฉพาะตัวอักษรอังกฤษพิมพ์เล็กและตัวเลข ยาว 3–20 ตัว', missing:'กรอกข้อมูลไม่ครบ', short:'รหัสสั้นเกินไป (อย่างน้อย 6 ตัว)', state:'สถานะเปลี่ยนไปแล้ว รีเฟรชดู', role:'ไม่มีสิทธิ์ทำรายการนี้', notfound:'ไม่พบรายการ', nodeadline:'ต้องใส่กำหนดเสร็จของโปรเจกต์', noreport:'เขียนสรุปงานที่ทำไปแล้วก่อน',filetype:'แนบได้เฉพาะไฟล์ PDF, Word, Excel, PowerPoint, TXT, CSV, ZIP, JPG, PNG',filesize:'ไฟล์ต้องไม่เกิน 4 MB', noreason:'ต้องใส่เหตุผล', badtask:'ใบงานต้องมีคนทำ งาน และวันที่', taskdue:'วันที่ของใบงานต้องไม่เกินกำหนดเสร็จของโปรเจกต์ (มีใบงานที่ยังเปิดอยู่เลยวันนั้น)', needapproval:'ใบงานนี้ต้องให้เจ้าของบริษัทอนุมัติก่อน', problem:'ใบงานนี้ติดปัญหาอยู่ รอผู้รับผิดชอบหลักแก้ก่อน', badturn:'ต้องใส่กำหนดเสร็จของตา', turndue:'กำหนดเสร็จของตาต้องไม่เกินกำหนดเสร็จของโปรเจกต์', badtarget:'โอนให้คนนี้ไม่ได้ (ต้องเป็นผู้จัดการที่ยังใช้งานอยู่ และไม่ใช่เจ้าของปัจจุบัน)'};
 var S = {tabM:'mine', subM:'all', tabO:'all', open:{}, token:null, id:null, name:null, role:null, projects:[], invites:[], handoverInvites:[], adminProjects:[], managers:[], people:[], filterStatus:'', filterMgr:'', filterLate:false, sideM:'', sideO:''};
 var imgCache = {}, imgQueue = [], imgActive = 0;
 
@@ -1596,10 +1596,25 @@ function adminView(){
       h('td', {}, p.role === 'admin' ? null : (function(){
         var b = h('button', {class:'btn sm', type:'button', text:p.active ? 'ปิดการใช้งาน' : 'เปิดการใช้งาน'});
         b.addEventListener('click', function(){ withBusy(b, 'กำลังบันทึก...', async function(){ var j = await call({action:'setActive', id:p.id, active:!p.active}); if(j.ok) await refresh(); else toast(errText(j, 'ไม่สำเร็จ')); }); });
-        return b;
+        var del = h('button', {class:'btn sm danger', type:'button', text:'ลบ'});
+        var why = h('p', {class:'small warn'});
+        del.addEventListener('click', function(){
+          why.textContent = '';
+          askInline(del, 'ลบ ' + p.name + ' (' + p.id + ') ถาวร? เข้าสู่ระบบไม่ได้อีก กู้คืนไม่ได้ ชื่อในไทม์ไลน์และคอมเมนต์เก่ายังอยู่', 'ยืนยันลบ', function(yes){
+            withBusy(yes, 'กำลังลบ...', async function(){
+              try{
+                var j = await call({action:'deletePerson', id:p.id});
+                if(j.ok){ toast('ลบ ' + p.name + ' แล้ว'); await refresh(); return; }
+                var box = yes.closest('.ask'); if(box) box.remove(); del.disabled = false;
+                why.textContent = j.error === 'inuse' ? ERR.inuse + ': ' + (j.projects || []).join(', ') + ' — โอนงานหรือถอดออกจากโปรเจกต์ก่อน' : errText(j, 'ลบไม่สำเร็จ');
+              }catch(x){ toast('เชื่อมต่อไม่ได้ ลองอีกครั้ง'); }
+            });
+          });
+        });
+        return h('div', {class:'field'}, b, p.id === S.id ? null : del, why);
       })()));
   });
-  box.appendChild(h('div', {class:'card', style:'overflow-x:auto'}, h('table', {}, h('thead', {}, h('tr', {}, ['ชื่อผู้ใช้ / ชื่อที่แสดง / ตำแหน่ง','บทบาท','รหัส','ตั้งรหัสใหม่','สถานะ'].map(function(t){ return h('th', {text:t}); }))), h('tbody', {}, rows))));
+  box.appendChild(h('div', {class:'card', style:'overflow-x:auto'}, h('table', {}, h('thead', {}, h('tr', {}, ['ชื่อผู้ใช้ / ชื่อที่แสดง / ตำแหน่ง','บทบาท','รหัส','ตั้งรหัสใหม่','สถานะ / ลบ'].map(function(t){ return h('th', {text:t}); }))), h('tbody', {}, rows))));
   var nu = h('input', {type:'text', maxlength:20, placeholder:'ชื่อผู้ใช้ (อังกฤษ)', 'aria-label':'ชื่อผู้ใช้ใหม่', autocapitalize:'none'}); cleanId(nu);
   var nn = h('input', {type:'text', maxlength:60, placeholder:'ชื่อที่แสดง (ไทย)', 'aria-label':'ชื่อที่แสดงของผู้จัดการใหม่'});
   var np = h('input', {type:'text', maxlength:60, placeholder:'ตำแหน่ง เช่น วิศวกรโครงการ', 'aria-label':'ตำแหน่งของผู้จัดการใหม่'});
